@@ -1,0 +1,175 @@
+
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zamanın İzinde Studio</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#080d18;color:#fff;font-family:Arial,sans-serif;padding:18px}
+header{text-align:center;padding:20px 0}
+.logo{font-size:32px;color:#54d8ee;font-weight:bold}
+small{color:#9caabd}
+.card{background:#131e30;border:1px solid #293951;border-radius:16px;padding:16px;margin:14px 0}
+input,textarea{width:100%;padding:14px;background:#080f1d;color:white;border:1px solid #40516b;border-radius:10px;font-size:16px;margin-top:9px}
+textarea{min-height:145px;line-height:1.6}
+button{width:100%;padding:15px;border:0;border-radius:11px;background:#13a9bb;color:#00131b;font-size:16px;font-weight:bold;margin-top:12px}
+button.secondary{background:#293951;color:white}
+canvas{width:100%;border-radius:12px;background:#050914}
+#status{color:#62dce9;margin-top:12px;text-align:center}
+</style>
+</head>
+<body>
+<header>
+<div class="logo">◉ ZAMANIN İZİNDE</div>
+<small>AI DESTEKLİ VİDEO STÜDYOSU • BETA</small>
+</header>
+
+<div class="card">
+<h3>🎬 Video oluştur</h3>
+<label>Video başlığı</label>
+<input id="title" value="Dünyanın En Gizemli 5 Olayı">
+<label>Sahne metinleri (her satır bir sahne)</label>
+<textarea id="script">Bermuda Şeytan Üçgeni: Atlantik'te yıllardır gizemli kayıp iddialarıyla anılan bölge.
+Voynich El Yazması: Çözülememiş sembollerle dolu eski bir el yazması.
+Nazca Çizgileri: Peru çölünde kilometrelerce uzanan devasa şekiller.
+Wow Sinyali: 1977 yılında uzaydan kaydedilen ve kaynağı belirlenemeyen radyo sinyali.
+Dyatlov Geçidi: Ural Dağları'nda yaşanan ve uzun süre tartışılan gizemli keşif gezisi.</textarea>
+<button onclick="preview()">▶ Önizlemeyi başlat</button>
+<button id="make" onclick="createVideo()">🎥 Videoyu oluştur ve indir</button>
+<div id="status">Hazır. Metnini düzenleyip başlayabilirsin.</div>
+</div>
+
+<div class="card">
+<h3>Video önizleme</h3>
+<canvas id="screen" width="720" height="1280"></canvas>
+</div>
+
+<script>
+const canvas=document.getElementById("screen");
+const ctx=canvas.getContext("2d");
+let scenes=[],playing=false,recording=false;
+let start=0,raf=0;
+
+function getScenes(){
+ const lines=document.getElementById("script").value
+ .split("\n").map(x=>x.trim()).filter(Boolean);
+ return lines;
+}
+function draw(t,index){
+ const w=720,h=1280;
+ const g=ctx.createLinearGradient(0,0,w,h);
+ g.addColorStop(0,"#071020");
+ g.addColorStop(1,"#152b48");
+ ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
+
+ const x=360+Math.sin(t*.7)*45;
+ const y=430+Math.cos(t*.6)*30;
+ const glow=ctx.createRadialGradient(x,y,5,x,y,330);
+ glow.addColorStop(0,"rgba(30,190,220,.28)");
+ glow.addColorStop(1,"rgba(10,20,40,0)");
+ ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
+
+ // Decorative moving rings
+ ctx.strokeStyle="rgba(80,210,235,.22)";
+ ctx.lineWidth=3;
+ for(let i=0;i<5;i++){
+  ctx.beginPath();
+  ctx.arc(360,430,100+i*45+(t*12)%35,0,Math.PI*2);
+  ctx.stroke();
+ }
+
+ ctx.fillStyle="#62dff0";
+ ctx.font="bold 28px Arial";
+ ctx.textAlign="center";
+ ctx.fillText("ZAMANIN İZİNDE",360,105);
+
+ ctx.fillStyle="#ffffff";
+ ctx.font="bold 43px Arial";
+ ctx.fillText(index===-1?"BİLİNMEYENİN":("GİZEM "+(index+1)),360,235);
+ ctx.fillText(index===-1?"PEŞİNDEYİZ":"",360,290);
+
+ ctx.fillStyle="#dce8f5";
+ ctx.font="bold 39px Arial";
+ const title=document.getElementById("title").value;
+ if(index===-1){
+  ctx.fillText(title.substring(0,28),360,800);
+ }else{
+  const words=scenes[index].split(" ");
+  let line="",yy=790;
+  ctx.font="bold 34px Arial";
+  for(const word of words){
+   if(ctx.measureText(line+" "+word).width>590){
+    ctx.fillText(line,360,yy);yy+=52;line=word;
+   }else line+=(line?" ":"")+word;
+  }
+  if(line)ctx.fillText(line,360,yy);
+ }
+
+ ctx.fillStyle="#62dff0";
+ ctx.fillRect(65,1130,590,5);
+ ctx.fillStyle="#ffffff";
+ ctx.font="24px Arial";
+ ctx.fillText("GERÇEKLERİN İZİNDE...",360,1195);
+}
+function preview(){
+ scenes=getScenes();
+ if(!scenes.length)return alert("Önce sahne metni yaz.");
+ playing=true;start=performance.now();
+ cancelAnimationFrame(raf);
+ function loop(now){
+  if(!playing)return;
+  let elapsed=(now-start)/1000;
+  let idx=Math.floor(elapsed/5);
+  if(idx>=scenes.length){playing=false;draw(0,-1);return;}
+  draw(elapsed,idx);
+  raf=requestAnimationFrame(loop);
+ }
+ raf=requestAnimationFrame(loop);
+}
+async function createVideo(){
+ if(!window.MediaRecorder || !canvas.captureStream){
+  alert("Tarayıcın video kaydını desteklemiyor. Chrome ile tekrar dene.");
+  return;
+ }
+ scenes=getScenes();
+ if(!scenes.length)return alert("Sahne metinlerini gir.");
+ playing=false;cancelAnimationFrame(raf);
+ const button=document.getElementById("make");
+ const status=document.getElementById("status");
+ button.disabled=true;
+ status.textContent="Video hazırlanıyor...";
+ const stream=canvas.captureStream(24);
+ let mime="video/webm;codecs=vp9";
+ if(!MediaRecorder.isTypeSupported(mime))mime="video/webm";
+ const chunks=[];
+ const recorder=new MediaRecorder(stream,{mimeType:mime});
+ recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+ recorder.onstop=()=>{
+  const blob=new Blob(chunks,{type:"video/webm"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download="zamanin-izinde-video.webm";
+  a.click();
+  status.textContent="Video hazır! İndirilenler klasörünü kontrol et.";
+  button.disabled=false;
+  stream.getTracks().forEach(track=>track.stop());
+ };
+ recorder.start();
+ const duration=scenes.length*5;
+ const begin=performance.now();
+ function render(now){
+  const elapsed=(now-begin)/1000;
+  const idx=Math.min(scenes.length-1,Math.floor(elapsed/5));
+  draw(elapsed,idx);
+  status.textContent="Video oluşturuluyor: %"+Math.min(99,Math.floor(elapsed/duration*100));
+  if(elapsed<duration)requestAnimationFrame(render);
+  else setTimeout(()=>recorder.stop(),300);
+ }
+ requestAnimationFrame(render);
+}
+draw(0,-1);
+</script>
+</body>
+</html>
